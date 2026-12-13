@@ -55,6 +55,13 @@ import OutlinerExpandButton from './Panels/OutlinerExpandButton/OutlinerExpandBu
 import WickCodeEditor from './PopOuts/WickCodeEditor/WickCodeEditor';
 
 import EditorWrapper from './EditorWrapper';
+import CollaborationOverlay from './CollaborationOverlay';
+import {
+  leaveRoom,
+  saveRoomProject,
+  sendRoomCursor,
+  subscribeToRoom,
+} from '../collaboration/peer';
 
 const { version } = require('../../package.json');
 
@@ -111,6 +118,8 @@ class Editor extends EditorCore {
       },
       onionSkinningWasOn: false,
       localSavedFiles: [], // Files to display in savedProjects Modal.
+      remotePeers: [],
+      remoteCursors: [],
     };
 
     // Catch all errors that happen in the editor.
@@ -199,6 +208,18 @@ class Editor extends EditorCore {
     this.lastUsedTool = 'cursor';
 
     this.builtinPreviews = {};
+    this.collaborationRoom = this.props.collaborationRoom;
+    this.collaborationSubscription = null;
+    this.collaborationConnected = false;
+    this.collaborationApplyingRemote = false;
+    this.collaborationRevision = this.collaborationRoom ? this.collaborationRoom.revision : 0;
+    this.lastLoadedRoomRevision = -1;
+    this.collaborationPublishTimer = null;
+    this.collaborationCursorCleanupTimer = null;
+    this.collaborationPublishing = false;
+    this.collaborationPublishAgain = false;
+    this.collaborationLoadSequence = 0;
+    this.lastCursorBroadcast = 0;
   }
 
   UNSAFE_componentWillMount = () => {
@@ -266,14 +287,55 @@ class Editor extends EditorCore {
     console.log("Project Mounted");
     this.hidePreloader();
     this.onWindowResize();
-    if(!this.tryToParseProjectURL()) {
+    if (this.collaborationRoom) {
+      this.connectToCollaborationRoom();
+    } else if(!this.tryToParseProjectURL()) {
       this.showAutosavedProjects();
     }
 
     this.watchForHover();
   }
 
+  componentWillUnmount = () => {
+    this.disconnectFromCollaborationRoom();
+  }
+
+  disconnectFromCollaborationRoom = () => {
+    window.clearTimeout(this.collaborationPublishTimer);
+    window.clearInterval(this.collaborationCursorCleanupTimer);
+    document.removeEventListener('mousemove', this.broadcastCursorPosition);
+
+    if (this.collaborationSubscription) {
+      this.collaborationSubscription.unsubscribe();
+      this.collaborationSubscription = null;
+    }
+
+    if (this.collaborationRoom) {
+      leaveRoom(this.collaborationRoom).catch(error => {
+        console.error('Could not leave the collaboration server cleanly:', error);
+      });
+    }
+
+    this.collaborationConnected = false;
+  }
+
+  getCollaborationColor = () => {
+    return this.collaborationRoom.color || '#8873f6';
+  }
+
   componentDidUpdate = (prevProps, prevState) => {
+    if (prevProps.collaborationRoom !== this.props.collaborationRoom) {
+      this.disconnectFromCollaborationRoom();
+      this.collaborationRoom = this.props.collaborationRoom;
+      this.collaborationRevision = this.collaborationRoom
+        ? this.collaborationRoom.revision
+        : 0;
+      this.lastLoadedRoomRevision = -1;
+      this.setState({ remotePeers: [], remoteCursors: [] });
+      if (this.collaborationRoom) {
+        this.connectToCollaborationRoom();
+      }
+    }
     if(this.state.previewPlaying && !prevState.previewPlaying) {
       this.project.view.canvas.focus();
       this.project.play({
@@ -285,16 +347,12 @@ class Editor extends EditorCore {
             });
           }
 
-    
           this.stopPreviewPlaying(error)
         },
         onAfterTick: () => {
-          //this.project.view.render();
           this.project.guiElement.draw();
         },
-        onBeforeTick: () => {
-
-        },
+        onBeforeTick: () => {},
       });
     }
 
@@ -302,6 +360,139 @@ class Editor extends EditorCore {
       this.project.stop();
       this.projectDidChange({ skipHistory: true, actionName:"Stop Project" });
     }
+  }
+
+  connectToCollaborationRoom = () => {
+    const room = this.collaborationRoom;
+    if (!room) {
+      return;
+    }
+
+    this.collaborationSubscription = subscribeToRoom(room, {
+      project: snapshot => this.loadCollaborationProject(snapshot),
+      cursor: cursor => {
+        if (!cursor || cursor.memberId === room.memberId) {
+          return;
+        }
+        this.setState(previousState => ({
+          remoteCursors: [
+            ...previousState.remoteCursors.filter(item => item.memberId !== cursor.memberId),
+            { ...cursor, lastSeen: Date.now() },
+          ],
+        }));
+      },
+      members: peers => this.setState({ remotePeers: peers }),
+      disconnected: () => {
+        this.toast('The collaboration server has closed.', 'error');
+      },
+      error: error => {
+        this.toast(error.message || 'The collaboration connection was interrupted.', 'error');
+      },
+    });
+    this.collaborationConnected = true;
+    this.collaborationCursorCleanupTimer = window.setInterval(() => {
+      this.setState(previousState => ({
+        remoteCursors: previousState.remoteCursors.filter(
+          cursor => Date.now() - cursor.lastSeen < 12000
+        ),
+      }));
+    }, 3000);
+    document.addEventListener('mousemove', this.broadcastCursorPosition);
+
+    if (room.projectFile) {
+      this.loadCollaborationProject({
+        projectFile: room.projectFile,
+        revision: room.revision,
+      });
+    } else if (room.isCreator) {
+      this.publishCollaborationProject();
+    }
+  }
+
+  loadCollaborationProject = (snapshot) => {
+    try {
+      if (!snapshot.projectFile ||
+          snapshot.revision < this.collaborationRevision ||
+          snapshot.revision <= this.lastLoadedRoomRevision) {
+        return;
+      }
+
+      this.collaborationRevision = snapshot.revision;
+      this.lastLoadedRoomRevision = snapshot.revision;
+      const loadSequence = ++this.collaborationLoadSequence;
+      this.collaborationApplyingRemote = true;
+      window.Wick.WickFile.fromWickFile(snapshot.projectFile, project => {
+        if (loadSequence !== this.collaborationLoadSequence) {
+          return;
+        }
+        try {
+          if (!project) {
+            this.toast('Could not load the shared animation.', 'error');
+            return;
+          }
+          this.setupNewProject(project);
+        } finally {
+          this.collaborationApplyingRemote = false;
+        }
+      }, 'base64');
+    } catch (error) {
+      this.collaborationApplyingRemote = false;
+      this.toast(error.message || 'Could not load the shared animation.', 'error');
+    }
+  }
+
+  scheduleCollaborationPublish = () => {
+    if (!this.collaborationRoom || this.collaborationApplyingRemote) {
+      return;
+    }
+    window.clearTimeout(this.collaborationPublishTimer);
+    this.collaborationPublishTimer = window.setTimeout(
+      this.publishCollaborationProject,
+      900
+    );
+  }
+
+  publishCollaborationProject = () => {
+    if (!this.collaborationConnected || this.collaborationApplyingRemote) {
+      return;
+    }
+    if (this.collaborationPublishing) {
+      this.collaborationPublishAgain = true;
+      return;
+    }
+
+    this.collaborationPublishing = true;
+    window.Wick.WickFile.toWickFile(this.project, async projectFile => {
+      try {
+        const revision = await saveRoomProject(this.collaborationRoom, projectFile);
+        this.collaborationRevision = Number(revision);
+      } catch (error) {
+        this.toast(error.message || 'Could not save the shared animation.', 'error');
+      } finally {
+        this.collaborationPublishing = false;
+        if (this.collaborationPublishAgain) {
+          this.collaborationPublishAgain = false;
+          this.publishCollaborationProject();
+        }
+      }
+    }, 'base64');
+  }
+
+  broadcastCursorPosition = (event) => {
+    const now = Date.now();
+    if (!this.collaborationConnected || now - this.lastCursorBroadcast < 60) {
+      return;
+    }
+    this.lastCursorBroadcast = now;
+    sendRoomCursor(this.collaborationRoom, {
+        memberId: this.collaborationRoom.memberId,
+        displayName: this.collaborationRoom.displayName,
+        color: this.getCollaborationColor(this.collaborationRoom.memberId),
+        x: event.clientX,
+        y: event.clientY,
+    }).catch(error => {
+      console.error('Could not broadcast cursor position:', error);
+    });
   }
 
   // Detects if the device has hover capability. Adds "hasHover" to the body to avoid 'Sticky-hover' on touch devices.
@@ -673,6 +864,7 @@ class Editor extends EditorCore {
     // Render engine
     this.project.view.render();
     this.project.guiElement.draw();
+    this.scheduleCollaborationPublish();
 
     // Force react to render
     // TODO: Determine a non-hack way to do this.
@@ -945,6 +1137,9 @@ class Editor extends EditorCore {
               toast={this.toast} 
               openExportMedia={() => {this.openModal('ExportMedia')}}
               openExportOptions={() => {this.openModal('ExportOptions')}}
+              collaborationRoom={this.collaborationRoom}
+              onOpenRoomLobby={this.props.onOpenRoomLobby}
+              onLeaveRoom={this.props.onLeaveRoom}
             />
           </DockedPanel>
         </div>
@@ -1248,6 +1443,12 @@ class Editor extends EditorCore {
               renderSize={renderSize}
             />}
         </div>
+        {this.collaborationRoom &&
+          <CollaborationOverlay
+            room={this.collaborationRoom}
+            peers={this.state.remotePeers}
+            cursors={this.state.remoteCursors}
+          />}
       </EditorWrapper>
       </DndProvider>
       )

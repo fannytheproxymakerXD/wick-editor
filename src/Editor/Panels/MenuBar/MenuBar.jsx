@@ -70,6 +70,11 @@ class MenuBar extends Component {
             action={this.props.exportProjectAsWickFile}
             color='save'
           />
+
+          <MenuBarButton
+            text={this.props.collaborationRoom ? 'leave' : 'join server'}
+            action={this.props.collaborationRoom ? this.props.onLeaveRoom : this.props.onOpenRoomLobby}
+          />
           
           <MenuBarIconButton
             icon="gear"
@@ -98,6 +103,10 @@ class MenuBar extends Component {
         </div>
 
         <div className="menu-bar-actions-container">
+          <MenuBarButton
+            text={this.props.collaborationRoom ? 'leave' : 'join server'}
+            action={this.props.collaborationRoom ? this.props.onLeaveRoom : this.props.onOpenRoomLobby}
+          />
           <MenuBarButton
             text="save"
             action={this.props.exportProjectAsWickFile}

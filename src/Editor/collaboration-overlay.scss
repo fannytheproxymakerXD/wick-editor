@@ -1,0 +1,61 @@
+.collaboration-overlay {
+  pointer-events: none;
+  position: fixed;
+  z-index: 3000;
+
+  &__room {
+    align-items: center;
+    background: rgba(31, 27, 49, .96);
+    border: 1px solid #625a7d;
+    border-radius: 6px;
+    color: #fff;
+    display: flex;
+    font-family: 'Nunito Sans', sans-serif;
+    font-size: 13px;
+    gap: 9px;
+    padding: 8px 10px;
+    pointer-events: auto;
+    position: fixed;
+    right: 12px;
+    top: 50px;
+  }
+
+  &__status {
+    background: #64d89b;
+    border-radius: 50%;
+    height: 8px;
+    width: 8px;
+  }
+
+  &__count {
+    color: #c8c2d7;
+  }
+
+  &__waiting {
+    color: #f0d79d;
+  }
+
+  &__cursor {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    transform: translate(-2px, -2px);
+  }
+
+  &__cursor-icon {
+    font-size: 20px;
+    line-height: 20px;
+    text-shadow: 0 1px 3px #000;
+  }
+
+  &__cursor-name {
+    border-radius: 3px;
+    color: #fff;
+    font: 700 11px 'Nunito Sans', sans-serif;
+    margin-left: 12px;
+    margin-top: -1px;
+    padding: 2px 5px;
+    white-space: nowrap;
+  }
+}
