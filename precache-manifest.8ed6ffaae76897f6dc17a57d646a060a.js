@@ -1,11 +1,11 @@
 self.__precacheManifest = [
   {
-    "revision": "e08dca500c79ae4a6c30",
+    "revision": "450e1da0c8df055050ce",
     "url": "./static/css/main.0faa0cd1.chunk.css"
   },
   {
-    "revision": "e08dca500c79ae4a6c30",
-    "url": "./static/js/main.e08dca50.chunk.js"
+    "revision": "450e1da0c8df055050ce",
+    "url": "./static/js/main.450e1da0.chunk.js"
   },
   {
     "revision": "2658ee40a34ad531eed2",
@@ -728,7 +728,7 @@ self.__precacheManifest = [
     "url": "./static/media/white-heart.daf330ed.svg"
   },
   {
-    "revision": "ecec3b3d48d8b325dc5530a718b0855e",
+    "revision": "c25efd5ce811eba34c827401b0672442",
     "url": "./index.html"
   }
 ];
