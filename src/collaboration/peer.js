@@ -1,5 +1,5 @@
 // Use the CommonJS entry because this app's Webpack 4 build cannot parse PeerJS's private class fields.
-import { Peer } from 'peerjs';
+import Peer from 'peerjs';
 
 const ROOM_PREFIX = 'wickroom';
 const JOIN_TIMEOUT_MS = 15000;
