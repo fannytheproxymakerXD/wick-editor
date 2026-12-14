@@ -68,8 +68,8 @@ const { version } = require('../../package.json');
 var classNames = require('classnames');
 
 class Editor extends EditorCore {
-  constructor () {
-    super();
+  constructor (props) {
+    super(props);
     // Set path for engine dependencies
     window.Wick.resourcepath = 'corelibs/wick-engine/';
 
