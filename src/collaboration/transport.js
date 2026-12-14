@@ -1,16 +1,9 @@
 const JOIN_TIMEOUT_MS = 15000;
+const DEFAULT_RELAY_URL = 'wss://wick-editor-1.onrender.com/collaboration';
 
 function getRelayUrl() {
   const configuredUrl = process.env.REACT_APP_COLLABORATION_SERVER_URL;
-  if (configuredUrl) {
-    return configuredUrl;
-  }
-  if (process.env.NODE_ENV === 'development') {
-    return 'ws://localhost:3001/collaboration';
-  }
-  throw new Error(
-    'Collaboration is not configured. Set REACT_APP_COLLABORATION_SERVER_URL to the WebSocket relay URL.'
-  );
+  return configuredUrl || DEFAULT_RELAY_URL;
 }
 
 function getMembers(session) {

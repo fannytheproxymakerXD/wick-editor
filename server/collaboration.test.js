@@ -55,6 +55,24 @@ function waitForMessage(socket, type) {
   });
 }
 
+function expectNoMessage(socket, type) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      socket.removeListener('message', onMessage);
+      resolve();
+    }, 50);
+    const onMessage = data => {
+      const message = JSON.parse(data.toString());
+      if (message.type === type) {
+        clearTimeout(timeout);
+        socket.removeListener('message', onMessage);
+        reject(new Error(`Unexpected ${type} message`));
+      }
+    };
+    socket.on('message', onMessage);
+  });
+}
+
 function identity(type, overrides = {}) {
   return {
     type,
@@ -93,6 +111,7 @@ test('creates a room, joins with its password, and relays project updates', asyn
 
   const updatePromise = waitForMessage(guest, 'project_update');
   const ackPromise = waitForMessage(host, 'project_ack');
+  const noHostEchoPromise = expectNoMessage(host, 'project_update');
   host.send(JSON.stringify({
     type: 'project_update',
     requestId: 1,
@@ -100,9 +119,11 @@ test('creates a room, joins with its password, and relays project updates', asyn
   }));
   assert.equal((await updatePromise).projectFile, 'shared-animation');
   assert.equal((await ackPromise).revision, 1);
+  await noHostEchoPromise;
 
   const guestUpdatePromise = waitForMessage(host, 'project_update');
   const guestAckPromise = waitForMessage(guest, 'project_ack');
+  const noGuestEchoPromise = expectNoMessage(guest, 'project_update');
   guest.send(JSON.stringify({
     type: 'project_update',
     requestId: 2,
@@ -110,6 +131,7 @@ test('creates a room, joins with its password, and relays project updates', asyn
   }));
   assert.equal((await guestUpdatePromise).projectFile, 'guest-animation');
   assert.equal((await guestAckPromise).revision, 2);
+  await noGuestEchoPromise;
 
   const cursorPromise = waitForMessage(host, 'cursor');
   guest.send(JSON.stringify({

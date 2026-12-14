@@ -11,7 +11,7 @@ npm install --prefix server
 npm run collaboration-server
 ```
 
-In another terminal, run `npm start`. Development builds connect to `ws://localhost:3001/collaboration`.
+The editor defaults to `wss://wick-editor-1.onrender.com/collaboration`. To use the local relay instead, set `REACT_APP_COLLABORATION_SERVER_URL=ws://localhost:3001/collaboration` before running `npm start`.
 
 ## Deploy
 
@@ -23,7 +23,7 @@ REACT_APP_COLLABORATION_SERVER_URL=wss://your-host.example/collaboration npm run
 
 The server reads `PORT` (or `COLLABORATION_PORT`) and binds to `0.0.0.0`. `GET /healthz` provides a health check. Set `COLLABORATION_ALLOWED_ORIGINS` to a comma-separated list of editor origins to restrict browser connections. If omitted, the relay accepts WebSocket upgrades from any origin; use an allowlist for a public deployment.
 
-The relay holds rooms only in process memory, limits rooms to five animators, and requires the shared room password. Use a strong password and deploy only behind TLS.
+The editor defaults to the Render relay URL above. Set `REACT_APP_COLLABORATION_SERVER_URL` at build time only if you host a different relay. The relay holds rooms only in process memory, limits rooms to five animators, and requires the shared room password. Use a strong password and deploy only behind TLS.
 
 ## Test
 

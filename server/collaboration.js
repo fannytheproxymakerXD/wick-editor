@@ -214,7 +214,7 @@ function createCollaborationServer(options = {}) {
         revision: room.revision,
       };
       room.members.forEach(member => {
-        if (member.socket !== client) {
+        if (member.socket !== client.socket) {
           send(member.socket, update);
         }
       });
