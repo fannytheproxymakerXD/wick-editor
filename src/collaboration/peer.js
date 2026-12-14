@@ -1,5 +1,5 @@
-// Use the CommonJS entry because this app's Webpack 4 build cannot parse PeerJS's private class fields.
-import Peer from 'peerjs';
+// Use PeerJS's bundled CommonJS export because Webpack 4 cannot parse its source private class fields.
+const Peer = require('peerjs').default;
 
 const ROOM_PREFIX = 'wickroom';
 const JOIN_TIMEOUT_MS = 15000;
