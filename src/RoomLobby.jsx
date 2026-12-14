@@ -1,5 +1,5 @@
 import React, { Component } from 'react';
-import { createRoom, joinRoom } from './collaboration/peer';
+import { createRoom, joinRoom } from './collaboration/transport';
 import './room-lobby.scss';
 
 class RoomLobby extends Component {
@@ -59,7 +59,7 @@ class RoomLobby extends Component {
           </p>
 
           <div className="room-lobby__notice">
-            Rooms use PeerJS public signaling. The person who creates a server must keep their editor open while everyone animates.
+            Rooms use the configured Wick WebSocket relay. The person who creates a server must keep their editor open while everyone animates.
           </div>
 
           <form onSubmit={this.enterRoom(joinRoom)}>

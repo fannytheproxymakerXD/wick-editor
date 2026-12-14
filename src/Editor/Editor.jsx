@@ -61,7 +61,7 @@ import {
   saveRoomProject,
   sendRoomCursor,
   subscribeToRoom,
-} from '../collaboration/peer';
+} from '../collaboration/transport';
 
 const { version } = require('../../package.json');
 
